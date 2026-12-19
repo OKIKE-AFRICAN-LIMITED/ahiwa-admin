@@ -14,18 +14,19 @@ import {
 import { BILLBOARD_SPOTS, SHOP_COLORS } from './data.js'
 import { SITE_URL } from './supabase.js'
 import { formatPhone, formatPrice } from './util.js'
+import Icon from './Icon.jsx'
 
 const TABS = [
-  ['overview', 'Overview'],
-  ['requests', 'Requests'],
-  ['shops', 'Shops'],
-  ['stalls', 'Stalls'],
-  ['streets', 'Streets'],
-  ['ads', 'Billboard requests'],
-  ['billboards', 'Billboards'],
-  ['people', 'People'],
-  ['waitlist', 'Waitlist'],
-  ['activity', 'Activity'],
+  ['overview', 'Overview', 'home'],
+  ['requests', 'Requests', 'check'],
+  ['ads', 'Billboard requests', 'board'],
+  ['shops', 'Shops', 'shop'],
+  ['stalls', 'Stalls', 'stall'],
+  ['streets', 'Streets', 'street'],
+  ['billboards', 'Billboards', 'board'],
+  ['people', 'People', 'people'],
+  ['waitlist', 'Waitlist', 'mail'],
+  ['activity', 'Activity', 'clock'],
 ]
 
 // The admin dashboard: approve sections, street names and billboard
@@ -85,56 +86,87 @@ export default function AdminHome({ email, onSignOut }) {
   const requests = pendingSections.length + pendingNames.length
   const pendingAds = data?.adRequests.filter((r) => r.status === 'pending').length ?? 0
 
+  const [menuOpen, setMenuOpen] = useState(false)
+  const counts = { requests, ads: pendingAds }
+  const current = TABS.find(([id]) => id === tab)
+  const open = (id) => {
+    setTab(id)
+    setMenuOpen(false)
+    window.scrollTo?.(0, 0)
+  }
+  const tabList = (
+    <>
+      {TABS.map(([id, label, icon]) => (
+        <button
+          key={id}
+          type="button"
+          aria-current={tab === id ? 'page' : undefined}
+          className={`shell__link ${tab === id ? 'shell__link--on' : ''}`}
+          onClick={() => open(id)}
+        >
+          <Icon name={icon} /> <span>{label}</span>
+          {counts[id] > 0 && <span className="shell__count">{counts[id]}</span>}
+        </button>
+      ))}
+    </>
+  )
+
   return (
-    <main className="page admin">
-      <div className="card__row">
-        <h1>Ahiwa admin</h1>
-        <div className="row">
+    <div className="shell">
+      <header className="shell__top">
+        <button
+          type="button"
+          className="shell__menu"
+          aria-label={menuOpen ? 'Close the menu' : 'Open the menu'}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <Icon name={menuOpen ? 'close' : 'menu'} size={22} />
+        </button>
+        <strong className="brand">Ahiwa admin</strong>
+        <span className="shell__title">{current?.[1]}</span>
+        <div className="shell__who">
           <button type="button" className="btn btn--ghost btn--small" onClick={load} disabled={loading}>
             {loading ? 'Loading…' : 'Refresh'}
           </button>
+          <span className="shell__name" title={email}>{email}</span>
           <button type="button" className="btn btn--ghost btn--small" onClick={onSignOut}>
-            Sign out
+            <Icon name="out" size={16} /> <span className="shell__hide-sm">Sign out</span>
           </button>
         </div>
-      </div>
-      <p className="muted small">Signed in as {email}, with two-step sign-in</p>
+      </header>
 
-      <div className="chips admin__tabs" role="tablist">
-        {TABS.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className={`chip ${tab === id ? 'chip--on' : ''}`}
-            onClick={() => setTab(id)}
-          >
-            {label}
-            {id === 'requests' && requests > 0 ? ` (${requests})` : ''}
-            {id === 'ads' && pendingAds > 0 ? ` (${pendingAds})` : ''}
-          </button>
-        ))}
-      </div>
+      <nav className="shell__side" aria-label="Admin sections">
+        {tabList}
+        <p className="shell__note">Signed in with two-step sign-in. You’re signed out after 30 minutes without use.</p>
+      </nav>
 
-      {notice && <p className="saved">{notice}</p>}
-      {error && <p className="error">{error}</p>}
-      {!data && loading && <p className="muted">Loading the market…</p>}
-
-      {data && tab === 'overview' && <Overview data={data} requests={requests} pendingAds={pendingAds} onOpen={setTab} />}
-      {data && tab === 'ads' && <BillboardRequests rows={data.adRequests} people={people} act={act} />}
-      {data && tab === 'activity' && <Activity rows={data.activity} people={people} />}
-      {data && tab === 'requests' && (
-        <Requests sections={pendingSections} names={pendingNames} data={data} people={people} act={act} />
+      {menuOpen && (
+        <div className="shell__drawer" role="dialog" aria-label="Admin sections" onClick={() => setMenuOpen(false)}>
+          <nav onClick={(e) => e.stopPropagation()}>{tabList}</nav>
+        </div>
       )}
-      {data && tab === 'shops' && <Shops shops={data.shops} people={people} act={act} />}
-      {data && tab === 'stalls' && <Stalls data={data} people={people} act={act} />}
-      {data && tab === 'streets' && <Streets data={data} act={act} />}
-      {data && tab === 'billboards' && <Billboards boards={data.billboards} act={act} />}
-      {data && tab === 'people' && <People people={data.people} shops={data.shops} />}
-      {data && tab === 'waitlist' && <Waitlist rows={data.waitlist} />}
 
-    </main>
+      <main className="shell__main admin">
+        <h1 className="shell__h1">{current?.[1]}</h1>
+        {notice && <p className="saved">{notice}</p>}
+        {error && <p className="error">{error}</p>}
+        {!data && loading && <p className="muted">Loading the market…</p>}
+
+        {data && tab === 'overview' && <Overview data={data} requests={requests} pendingAds={pendingAds} onOpen={open} />}
+        {data && tab === 'requests' && (
+          <Requests sections={pendingSections} names={pendingNames} data={data} people={people} act={act} />
+        )}
+        {data && tab === 'ads' && <BillboardRequests rows={data.adRequests} people={people} act={act} />}
+        {data && tab === 'shops' && <Shops shops={data.shops} people={people} act={act} />}
+        {data && tab === 'stalls' && <Stalls data={data} people={people} act={act} />}
+        {data && tab === 'streets' && <Streets data={data} act={act} />}
+        {data && tab === 'billboards' && <Billboards boards={data.billboards} act={act} />}
+        {data && tab === 'people' && <People people={data.people} shops={data.shops} />}
+        {data && tab === 'waitlist' && <Waitlist rows={data.waitlist} />}
+        {data && tab === 'activity' && <Activity rows={data.activity} people={people} />}
+      </main>
+    </div>
   )
 }
 
