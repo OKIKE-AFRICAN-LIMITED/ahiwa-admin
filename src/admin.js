@@ -3,7 +3,7 @@
 // passed their two-step code (private.is_admin() in the public repo's
 // supabase/migrations), so nothing here works for anyone else.
 
-import { DESIGN_BUCKET, PHOTO_BUCKET, supabase } from './supabase.js'
+import { DESIGN_BUCKET, PHOTO_BUCKET, SITE_URL, supabase } from './supabase.js'
 import { billboardPhoto } from './image.js'
 import { friendlyError } from './util.js'
 
@@ -73,7 +73,11 @@ export async function loadAdminData() {
     activity: check(activity),
     billboards: check(billboards).map((b) => ({
       ...b,
-      imageUrl: b.image_path ? db.storage.from(PHOTO_BUCKET).getPublicUrl(b.image_path).data.publicUrl : '',
+      imageUrl: !b.image_path
+        ? ''
+        : b.image_path.startsWith('/billboards/')
+          ? `${SITE_URL}${b.image_path}`
+          : db.storage.from(PHOTO_BUCKET).getPublicUrl(b.image_path).data.publicUrl,
     })),
   }
 }
